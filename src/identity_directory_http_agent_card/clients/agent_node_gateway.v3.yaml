@@ -75,21 +75,51 @@ components:
           uniqueItems: false
         role:
           type: string
+        taskId:
+          type: string
       type: object
     requests.A2AMessageSendParams:
       properties:
         message:
           $ref: '#/components/schemas/requests.A2AMessage'
+        pageSize:
+          type: integer
       type: object
     requests.A2AMethod:
       enum:
       - SendMessage
+      - SendStreamingMessage
+      - GetTask
+      - ListTasks
+      - CancelTask
+      - SubscribeToTask
+      - CreateTaskPushNotificationConfig
+      - GetTaskPushNotificationConfig
+      - ListTaskPushNotificationConfigs
+      - DeleteTaskPushNotificationConfig
+      - GetExtendedAgentCard
       type: string
       x-enum-varnames:
       - A2AMethodSendMessage
+      - A2AMethodSendStreamingMessage
+      - A2AMethodGetTask
+      - A2AMethodListTasks
+      - A2AMethodCancelTask
+      - A2AMethodSubscribeToTask
+      - A2AMethodCreateTaskPushNotificationConfig
+      - A2AMethodGetTaskPushNotificationConfig
+      - A2AMethodListTaskPushNotificationConfigs
+      - A2AMethodDeleteTaskPushNotificationConfig
+      - A2AMethodGetExtendedAgentCard
     requests.A2APart:
       properties:
+        data:
+          type: object
+        raw:
+          type: string
         text:
+          type: string
+        url:
           type: string
       type: object
     requests.A2ARequest:
@@ -313,25 +343,6 @@ components:
         signature:
           type: string
       type: object
-    responses.A2AMessage:
-      properties:
-        contextId:
-          type: string
-        messageId:
-          type: string
-        parts:
-          items:
-            $ref: '#/components/schemas/responses.A2APart'
-          type: array
-          uniqueItems: false
-        role:
-          type: string
-      type: object
-    responses.A2APart:
-      properties:
-        text:
-          type: string
-      type: object
     responses.A2AResponse:
       properties:
         id:
@@ -341,8 +352,7 @@ components:
           uniqueItems: false
         jsonrpc:
           type: string
-        result:
-          $ref: '#/components/schemas/responses.SendMessageResult'
+        result: {}
       type: object
     responses.Agent6022Endpoints:
       properties:
@@ -886,11 +896,6 @@ components:
         updatedAt:
           type: string
       type: object
-    responses.SendMessageResult:
-      properties:
-        message:
-          $ref: '#/components/schemas/responses.A2AMessage'
-      type: object
     responses.Usage:
       properties:
         input_tokens:
@@ -1080,12 +1085,19 @@ paths:
       - A2A
   /a2a:
     post:
-      description: 'JSON-RPC 2.0 SendMessage (A2A v1.0): one inference turn, immediate
-        reply. x402-gated like /responses.'
+      description: |-
+        JSON-RPC 2.0, A2A v1.0: SendMessage runs one inference turn; ListTasks, GetTask and CancelTask answer
+        an agent that keeps no tasks; streaming, push notifications and the extended card are unsupported.
+        x402-gated like /responses. Failures are JSON-RPC errors with HTTP 200; payment stays HTTP 402.
       parameters:
       - description: x402 v2 payment payload (base64 JSON)
         in: header
         name: PAYMENT-SIGNATURE
+        schema:
+          type: string
+      - description: A2A protocol version; only 1.0 is served
+        in: header
+        name: A2A-Version
         schema:
           type: string
       requestBody:
@@ -1095,9 +1107,9 @@ paths:
               oneOf:
               - type: object
               - $ref: '#/components/schemas/requests.A2ARequest'
-                description: JSON-RPC SendMessage request
+                description: JSON-RPC request
                 summary: request
-        description: JSON-RPC SendMessage request
+        description: JSON-RPC request
         required: true
       responses:
         "200":
@@ -1105,38 +1117,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/responses.A2AResponse'
-          description: OK
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/errors.ValidationError'
-          description: Bad Request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/errors.UnauthorizedError'
-          description: Unauthorized
+          description: result (SendMessageResult, ListTasksResult) or a JSON-RPC error
         "402":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/x402.PaymentRequired'
           description: Payment Required
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/errors.ConflictError'
-          description: conversation_unavailable or agent_not_minted
-        "502":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/errors.UnavailableError'
-          description: runtime_unavailable
-      summary: A2A SendMessage (JSON-RPC)
+      summary: A2A JSON-RPC endpoint
       tags:
       - A2A
   /agent/collections:
@@ -2946,8 +2934,8 @@ paths:
       - Health
   /responses:
     post:
-      description: 'x402 v2 gated (PAYMENT-SIGNATURE header): callers pay the cheapest
-        matching option; zero-price is free.'
+      description: 'x402 v2 gated (PAYMENT-SIGNATURE header): callers sign exactly
+        one entitled price; zero-price is free.'
       parameters:
       - description: Bearer JWT; a caller the policy lets in free needs no payment
         in: header
