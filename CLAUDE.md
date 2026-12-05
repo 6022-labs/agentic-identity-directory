@@ -42,7 +42,9 @@ A tier-service import found outside its owner package is a boundary leak — fix
 ## 3. Tests — mandatory, not an afterthought
 - **Every new behavior ships with its test in the same change.** Don't hand work back without tests.
 - Naming/structure: `when_<behavior>_test.go`; nested `Given.../Should...` `t.Run` blocks; suite `BeforeEach` setup; `go.uber.org/mock` (gomock) + `testify`; reuse `model_builders`.
-- Unit tests in `tests/<package>_unit_tests/`. Integration tests in `tests/<package>_integration_tests/` spin real infra (Postgres/Vault/Redis) via the shared `container_builders` helper, need Docker, and stay **out** of the unit-test sweep.
+- Unit tests in `tests/<package>_unit_tests/` start no server. Integration tests in `tests/<package>_integration_tests/` run against a real one: Postgres/Vault/Redis/anvil through the shared `container_builders` helper (needs Docker), or an `httptest` server; they stay **out** of the unit-test sweep.
+- **HTTP adapters**: only a client or transport test runs against an `httptest` server, as an integration test; every other test, a service included, mocks the client and stays a unit test.
+- **Blockchain adapters**: a test that reaches a chain, anvil or a fake JSON-RPC `httptest` server, is an integration test in the same suite as the anvil cases; a fake RPC covers only what anvil cannot produce (node faults, a provider's own errors) and never repeats an anvil case.
 
 ## 4. Mocks — generated, never hand-written
 - Regenerate after **any** interface change: `deepsearch-mockgen -S ./src -O ./tests -A -P` (https://github.com/FournyP/deepsearch-mockgen-cli).
