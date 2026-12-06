@@ -39,6 +39,14 @@ Tier-services and their sole owners — depend on the port, not the package:
 
 A tier-service import found outside its owner package is a boundary leak — fix it, don't spread it.
 
+### Cross-domain & types
+- Domains never import each other. Bridge adapter `<a>_<b>` is called by `a` only and enters `b` through `b`'s use cases, never its repositories or service ports; `b` calling `a` (e.g. a handler port of `b`) is a separate `<b>_<a>` adapter. Adapters keep port implementations in `services/`, conversions in `mappers/`.
+- Shared infra stays generic; per-case behavior plugs in as a strategy (dig group), not as branches.
+- `models/` = persisted entities + their enums. A non-persisted port type lives in its port's `*_interface.go`; tests build it as a literal (`model_builders` is for models).
+- Use case requests/responses own their fields, never a model or port struct; convert only in `To…`/`From…`.
+- Name ports after the domain concept, not the mechanism. A use case fed a message or job is `Handle<what it receives>`.
+- Cross-domain feature: get the module/port/use-case/adapter layout approved before coding.
+
 ## 3. Tests — mandatory, not an afterthought
 - **Every new behavior ships with its test in the same change.** Don't hand work back without tests.
 - Naming/structure: `when_<behavior>_test.go`; nested `Given.../Should...` `t.Run` blocks; suite `BeforeEach` setup; `go.uber.org/mock` (gomock) + `testify`; reuse `model_builders`.
@@ -82,6 +90,7 @@ The exceptions, and they are the only ones: `New...` constructors; `Add<Module>C
 - [ ] **Boundaries**: no tier-service package imported outside its owner — otel only in `metrics/`/`traces/`, fiber only in `*_mvc`/`*_host`, gorm only in `*_db`, go-ethereum RPC (`ethclient`/`bind`/subscriptions) only in `*_blockchain`, Vault only in `*_vault`. Pure utilities (lo, stdlib) are exempt.
 - [ ] **Metrics/traces** behind their port and **mocked** in unit tests — no real telemetry in tests.
 - [ ] **Layers clean**: no business logic OR validation rules in any inbound adapter (controllers, listeners, consumers) — body/message/field validation lives in the use case; use cases depend only on ports.
+- [ ] **Cross-domain**: no domain-to-domain import; each bridge adapter called by one domain, through use cases.
 - [ ] **Comments cut** to one-line, non-obvious-only; contract docs only on the port.
 - [ ] **Settings** reachable from both JSON and env; new settings have tag + default.
 - [ ] **Secrets** in Vault, not DB/config rows.
