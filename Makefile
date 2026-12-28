@@ -20,12 +20,9 @@ lint:
 fmt:
 	golangci-lint fmt
 
-# mocks requires the deepsearch-mockgen CLI (github.com/FournyP/deepsearch-mockgen-cli).
+# mocks requires mockgen and github.com/FournyP/deepsearch-mockgen-cli v1.0.9 or later.
 mocks:
-	deepsearch-mockgen -S ./src -O ./tests -A -P
-	@# The generated agent-node client declares several interfaces in one file; keep a single mock of it.
-	@cd tests/identity_directory_http_agent_card_mocks/clients_mocks && mv -f client_mock.go oapi_client.gen_mock.go && \
-		rm -f client_with_responses_mock.go http_request_doer_mock.go
+	deepsearch-mockgen-cli -S ./src -O ./tests -A -P
 
 # swagger regenerates the host's API docs (needs the go toolchain; runs swag via go run).
 swagger:
@@ -55,7 +52,7 @@ help:
 	@echo "integration-test - go test integration packages (needs Docker)"
 	@echo "lint        - golangci-lint run ./... (needs golangci-lint v2)"
 	@echo "fmt         - golangci-lint fmt, 120-char cap"
-	@echo "mocks       - regenerate mocks (needs deepsearch-mockgen)"
+	@echo "mocks       - regenerate mocks (needs deepsearch-mockgen-cli)"
 	@echo "swagger     - regenerate host API docs (needs go toolchain)"
 	@echo "agent-node-client - regenerate the agent-node gateway client (needs go toolchain)"
 	@echo "migration   - NAME=<name>: new migration from the gorm models (needs atlas + Docker)"
