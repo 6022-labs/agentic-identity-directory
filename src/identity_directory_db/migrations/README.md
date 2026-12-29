@@ -15,3 +15,14 @@ Atlas starts a throwaway Postgres in Docker, diffs it against the models and wri
 ## Editing a migration
 
 Only edit a migration no environment has applied yet, then run `atlas migrate hash --dir file://postgres` from this folder.
+
+## After rebasing on main
+
+If `main` got a newer migration, move yours after it. Only do this if no environment has applied yours yet. From this folder:
+
+```bash
+atlas migrate hash --dir "file://postgres"
+atlas migrate rebase <timestamp> --dir "file://postgres"
+```
+
+`<timestamp>` is the one in your migration's file name. `rebase` gives the file a new timestamp and updates `atlas.sum`.
